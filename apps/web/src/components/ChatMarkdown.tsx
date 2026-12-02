@@ -48,6 +48,7 @@ import {
   AuthPreviewOperateScope,
   type EditorId,
   type EnvironmentId,
+  type LaunchEditorInput,
   type ServerConfig,
   type ScopedThreadRef,
   type ServerProviderSkill,
@@ -221,7 +222,11 @@ import {
 } from "./chat/ChatMarkdownMedia";
 import { MarkdownExternalLinkContent } from "./chat/MarkdownExternalLink";
 import { MarkdownFileLink } from "./chat/MarkdownFileLink";
-import { canUseMarkdownFileShellActions } from "./chat/MarkdownFileLink.logic";
+import {
+  canUseMarkdownFileShellActions,
+  markdownFileOpenWithInput,
+  markdownFileOpenWithTargets,
+} from "./chat/MarkdownFileLink.logic";
 import { handleMarkdownFragmentClick } from "./chat/markdownFragments";
 import { hastHasText, hastPlainTextDeep, plainHastText } from "./chat/markdownHast.logic";
 import {
@@ -746,7 +751,7 @@ function useChatMarkdownState(
   const openInEditor = useAtomCommand(shellEnvironment.openInEditor, {
     reportFailure: false,
   });
-  const revealFileInFileManager = (filePath: string) => {
+  const launchOnHost = (filePath: string, input: Omit<LaunchEditorInput, "cwd">) => {
     if (environmentId === null) {
       return Promise.resolve(
         AsyncResult.failure<void, PreferredEditorEnvironmentRequiredError>(
@@ -761,10 +766,23 @@ function useChatMarkdownState(
         ),
       );
     }
-    return openInEditor({
-      environmentId,
-      input: { cwd: filePath, editor: "file-manager", reveal: true },
-    });
+    return openInEditor({ environmentId, input: { cwd: filePath, ...input } });
+  };
+  const revealFileInFileManager = (filePath: string) =>
+    launchOnHost(filePath, { editor: "file-manager", reveal: true });
+  const openWithApplications = useClientSettings((settings) => settings.openWithApplications);
+  const openWithTargets = markdownFileOpenWithTargets({
+    availableEditors,
+    applications: isMacOS ? openWithApplications : [],
+    defaultAppLabel: gt("Default app"),
+  });
+  const openFileWith = (filePath: string, targetId: string) => {
+    const input = markdownFileOpenWithInput(targetId);
+    return input === null
+      ? Promise.resolve(
+          AsyncResult.failure<void, Error>(Cause.fail(new Error(gt("An error occurred.")))),
+        )
+      : launchOnHost(filePath, input);
   };
   const diffThemeName = resolveDiffThemeName(resolvedTheme);
   const handleCopy = (event: ReactClipboardEvent<HTMLElement>) => {
@@ -1047,6 +1065,10 @@ function useChatMarkdownState(
             : undefined
         }
         openInEditorMenuLabel={canOpenApp ? gt("Open app") : preferredEditorMenuLabel}
+        openWithTargets={canUseShellActions && !isAppBundle ? openWithTargets : undefined}
+        onOpenWith={async (targetId) =>
+          openFileWith((await resolveHostPath()).absolutePath, targetId)
+        }
         onReveal={
           canUseShellActions && revealInFileManagerLabel !== undefined
             ? async () => revealFileInFileManager((await resolveHostPath()).absolutePath)

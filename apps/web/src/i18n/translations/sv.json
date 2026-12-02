@@ -12464,5 +12464,10 @@
   "27d76249d09eb69f": "Granskningsguiden är klar",
   "faa3bb26abb39c93": "Granskningsguiden misslyckades",
   "b7df38b7d8792d78": "Öppna guiden",
-  "9e91e9a77b664e4e": "Kunde inte starta en granskningsguide"
+  "9e91e9a77b664e4e": "Kunde inte starta en granskningsguide",
+  "f23379eca5b2d7c5": "Standardapp",
+  "48f008e7eb46a0a8": "macOS-appar som visas under Öppna med när du högerklickar på en fil i chatten, separerade med kommatecken.",
+  "f09e5eacfefbe353": "Återställ Öppna med-appar",
+  "d9728f7a880da5be": "Öppna med-appar",
+  "ca46f657338f9262": "öppna med fillänkar wps office excel word standardprogram macos"
 }

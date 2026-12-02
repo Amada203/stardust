@@ -137,6 +137,7 @@ export type BrowserDefaultSettings = Pick<
   | "browserLinkTarget"
   | "browserSearchEngine"
   | "browserCustomSearchUrl"
+  | "openWithApplications"
   | "browserAutoShowFloatingPreview"
   | "pullRequestLinksOpenInApp"
 >;
@@ -182,6 +183,7 @@ export function getChangedBrowserSettingLabels(
     settings.browserCustomSearchUrl !== DEFAULT_UNIFIED_SETTINGS.browserCustomSearchUrl
       ? [resolve(msg("Search engine"))]
       : []),
+    ...(settings.openWithApplications.length > 0 ? [resolve(msg("Open with apps"))] : []),
     ...(settings.browserAutoShowFloatingPreview !==
     DEFAULT_UNIFIED_SETTINGS.browserAutoShowFloatingPreview
       ? [resolve(msg("Floating preview"))]

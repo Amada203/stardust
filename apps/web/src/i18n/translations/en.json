@@ -12468,5 +12468,10 @@
   "27d76249d09eb69f": "Review guide ready",
   "faa3bb26abb39c93": "Review guide failed",
   "b7df38b7d8792d78": "Open guide",
-  "9e91e9a77b664e4e": "Could not start a review guide"
+  "9e91e9a77b664e4e": "Could not start a review guide",
+  "f23379eca5b2d7c5": "Default app",
+  "48f008e7eb46a0a8": "macOS apps listed under Open with when you right-click a file in the chat, separated by commas.",
+  "f09e5eacfefbe353": "Reset Open with apps",
+  "d9728f7a880da5be": "Open with apps",
+  "ca46f657338f9262": "open with file links wps office excel word default application macos"
 }

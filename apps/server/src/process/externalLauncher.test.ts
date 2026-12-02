@@ -132,6 +132,11 @@ it.effect.skipIf(windowsHost)("opens home-relative targets using the server home
       for (const cwd of ["~/Applications/My App.app", "/Applications/My App.app", "/tmp/a:12"]) {
         yield* launcher.launchEditor({ editor: "file-manager", cwd, position: { line: 5 } });
       }
+      yield* launcher.launchEditor({
+        editor: "file-manager",
+        cwd: "~/notes/budget.xlsx",
+        application: "WPS Office",
+      });
       yield* launcher.launchEditor({ editor: "vscode", cwd: "~/notes/todo.md:3" });
       yield* launcher.launchEditor({
         editor: "idea",
@@ -154,6 +159,7 @@ it.effect.skipIf(windowsHost)("opens home-relative targets using the server home
         ["/Users/server/Applications/My App.app"],
         ["/Applications/My App.app"],
         ["/tmp/a:12"],
+        ["-a", "WPS Office", "/Users/server/notes/budget.xlsx"],
         ["--goto", "/Users/server/notes/todo.md:3"],
         ["/Users/server/notes", "--line", "3", "/Users/server/notes/todo.md"],
       ],
@@ -727,6 +733,33 @@ it.effect.each([
         );
       }
     }
+  }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
+);
+
+it.effect.skipIf(windowsHost)("only opens with a named application on macOS", () =>
+  Effect.gen(function* () {
+    const fileSystem = yield* FileSystem.FileSystem;
+    const path = yield* Path.Path;
+    const binDir = yield* fileSystem.makeTempDirectoryScoped({ prefix: "t3-editors-" });
+    yield* fileSystem.writeFileString(path.join(binDir, "xdg-open"), "#!/bin/sh\n");
+    yield* fileSystem.chmod(path.join(binDir, "xdg-open"), 0o755);
+    const spawned: ChildProcess.StandardCommand[] = [];
+    const exit = yield* Effect.gen(function* () {
+      const launcher = yield* ExternalLauncher.ExternalLauncher;
+      return yield* launcher
+        .launchEditor({ editor: "file-manager", cwd: "/tmp/a.xlsx", application: "WPS Office" })
+        .pipe(Effect.exit);
+    }).pipe(
+      Effect.provide(
+        layerTest({
+          platform: "linux",
+          env: { PATH: binDir, DISPLAY: ":0" },
+          onSpawn: (command) => spawned.push(command),
+        }),
+      ),
+    );
+    assert.equal(Exit.isFailure(exit), true);
+    assert.deepEqual(spawned, []);
   }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
 );
 

@@ -154,6 +154,14 @@ export type EditorId = typeof EditorId.Type;
 export const FileManagerRevealKind = Schema.Literals(["finder", "file-explorer", "files"]);
 export type FileManagerRevealKind = typeof FileManagerRevealKind.Type;
 
+export const OPEN_WITH_APPLICATION_MAX_LENGTH = 256;
+/** A macOS application name or bundle path for `open -a`; never an option flag. */
+export const OpenWithApplication = TrimmedNonEmptyString.check(
+  Schema.isMaxLength(OPEN_WITH_APPLICATION_MAX_LENGTH),
+  Schema.isPattern(/^[^-\0\r\n]/),
+);
+export type OpenWithApplication = typeof OpenWithApplication.Type;
+
 export const LaunchEditorInput = Schema.Struct({
   cwd: TrimmedNonEmptyString,
   editor: EditorId,
@@ -168,6 +176,8 @@ export const LaunchEditorInput = Schema.Struct({
   projectRoot: Schema.optional(TrimmedNonEmptyString),
   /** Only for file-manager; requires the server's shellRevealInFileManager capability. */
   reveal: Schema.optional(Schema.Boolean),
+  /** Only for file-manager on macOS; opens cwd with this application instead of the default one. */
+  application: Schema.optional(OpenWithApplication),
 });
 export type LaunchEditorInput = typeof LaunchEditorInput.Type;
 

@@ -1275,6 +1275,13 @@ export const SETTINGS_SEARCH_ITEMS = [
     searchTerms: [msg("links default browser in-app browser external open")],
   },
   {
+    id: "open-with-applications",
+    title: msg("Open with apps"),
+    to: "/settings/browser",
+    macOnly: true,
+    searchTerms: [msg("open with file links wps office excel word default application macos")],
+  },
+  {
     id: "browser-search-engine",
     title: msg("Search engine"),
     to: "/settings/browser",

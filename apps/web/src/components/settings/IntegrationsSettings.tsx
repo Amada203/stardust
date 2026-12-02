@@ -38,6 +38,7 @@ import {
 } from "@t3tools/contracts";
 import { usePrimaryManagedPolicy } from "~/state/managedPolicy";
 import { isValidSearchUrlTemplate } from "@t3tools/shared/preview";
+import { parseOpenWithApplications } from "./openWithApplications";
 import { PREVIEW_VIEWPORT_PRESETS } from "@t3tools/shared/previewViewport";
 import { MoreVertical, Plus as PlusIcon } from "lucide-react";
 import * as Schema from "effect/Schema";
@@ -48,7 +49,7 @@ import { m as resolveNow, type MessageResolver } from "../../i18n/messages";
 import { ScreenRotationIcon } from "~/browser/ScreenRotationIcon";
 import { resolveEnvironmentOptionLabel } from "~/components/BranchToolbar.logic";
 import { previewBridge } from "~/components/preview/previewBridge";
-import { cn, randomUUID } from "~/lib/utils";
+import { cn, isMacPlatform, randomUUID } from "~/lib/utils";
 import { useEnvironments, usePrimaryEnvironment } from "~/state/environments";
 import { deviceEnvironment, useDeviceState } from "~/state/device";
 import { readEnvironmentScope, useEnvironmentScope } from "~/state/session";
@@ -742,6 +743,48 @@ function BrowserLinkTargetSetting({ disabled }: { readonly disabled: boolean }) 
             ))}
           </SelectPopup>
         </Select>
+      }
+    />
+  );
+}
+
+function OpenWithApplicationsSetting() {
+  const searchableSetting = useSearchableSetting();
+  const gt = useGT();
+  const applications = useClientSettings((settings) => settings.openWithApplications);
+  const updateSettings = useUpdateScopedSettings();
+  if (!isMacPlatform(navigator.platform)) return null;
+  const value = applications.join(", ");
+
+  return (
+    <SettingsRow
+      {...searchableSetting("open-with-applications")}
+      devicePreference
+      description={gt(
+        "macOS apps listed under Open with when you right-click a file in the chat, separated by commas.",
+      )}
+      resetAction={
+        applications.length > 0 ? (
+          <SettingResetButton
+            ariaLabel={gt("Reset Open with apps")}
+            onClick={() => updateSettings({ openWithApplications: [] })}
+          />
+        ) : null
+      }
+      control={
+        <DraftInput
+          nativeInput
+          size="sm"
+          className="w-full sm:w-64"
+          aria-label={gt("Open with apps")}
+          placeholder="WPS Office, Microsoft Excel"
+          autoCapitalize="none"
+          spellCheck={false}
+          value={value}
+          onCommit={(next) =>
+            updateSettings({ openWithApplications: parseOpenWithApplications(next) })
+          }
+        />
       }
     />
   );
@@ -1701,6 +1744,7 @@ export function BrowserSettingsPanel() {
         </SettingsUnavailableGroup>
         {/* Not desktop-only: web clients search from server-run browser tabs too. */}
         <BrowserSearchEngineSetting />
+        <OpenWithApplicationsSetting />
         <AdvancedSettings
           targetIds={[
             searchableSetting("browser-default-viewport").id,

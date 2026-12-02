@@ -586,6 +586,19 @@ const resolveEditorLaunch = Effect.fn("resolveEditorLaunch")(function* (
     return yield* new ExternalLauncherUnsupportedEditorError({ editor: input.editor });
   }
 
+  if (input.application !== undefined) {
+    // `open -a` is the only launcher that selects an app by name without going through a shell.
+    if (platform !== "darwin" || input.reveal === true || !target.startsWith("/")) {
+      return yield* new ExternalLauncherUnsupportedEditorError({ editor: input.editor });
+    }
+    return {
+      editor: editorDef.id,
+      target,
+      command: "open",
+      args: ["-a", input.application, target],
+    };
+  }
+
   const command = yield* resolveUsableFileManagerCommand(platform, env);
   if (command === undefined) {
     return yield* new ExternalLauncherUnsupportedEditorError({ editor: input.editor });

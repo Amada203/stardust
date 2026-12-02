@@ -1,4 +1,5 @@
 import { MemoryState } from "./memory.ts";
+import { OpenWithApplication } from "./editor.ts";
 import { EasDeviceHostConfigs, SimlockDeviceHostConfigs, SshDeviceHostConfigs } from "./device.ts";
 import {
   AuthOrchestrationOperateScope,
@@ -358,6 +359,11 @@ export const BrowserCustomSearchUrl = Schema.String.check(
   Schema.isMaxLength(BROWSER_CUSTOM_SEARCH_URL_MAX_LENGTH),
 );
 
+export const OPEN_WITH_APPLICATIONS_MAX_COUNT = 20;
+export const OpenWithApplications = Schema.Array(OpenWithApplication).check(
+  Schema.isMaxLength(OPEN_WITH_APPLICATIONS_MAX_COUNT),
+);
+
 export const LoadBalancingWeights = Schema.Record(
   TrimmedNonEmptyString,
   Schema.Int.check(Schema.isBetween({ minimum: 0, maximum: 100 })),
@@ -529,6 +535,9 @@ export const ClientSettingsSchema = Schema.Struct({
   browserCustomSearchUrl: BrowserCustomSearchUrl.pipe(
     Schema.withDecodingDefault(Effect.succeed("")),
   ),
+
+  /** macOS apps offered under "Open with" for chat file links, e.g. "WPS Office". */
+  openWithApplications: OpenWithApplications.pipe(Schema.withDecodingDefault(Effect.succeed([]))),
 
   browserAutoShowFloatingPreview: Schema.Boolean.pipe(
     Schema.withDecodingDefault(Effect.succeed(DEFAULT_BROWSER_AUTO_SHOW_FLOATING_PREVIEW)),
@@ -2231,6 +2240,7 @@ export const ClientSettingsPatch = Schema.Struct({
   browserSearchEngine: Schema.optionalKey(BrowserSearchEngine),
   browserCustomSearchUrl: Schema.optionalKey(BrowserCustomSearchUrl),
   browserAutoShowFloatingPreview: Schema.optionalKey(Schema.Boolean),
+  openWithApplications: Schema.optionalKey(OpenWithApplications),
   browserProfiles: Schema.optionalKey(Schema.Array(BrowserProfile)),
   browserDefaultProfileId: Schema.optionalKey(BrowserProfileId),
   confirmQuit: Schema.optionalKey(QuitConfirmationMode),

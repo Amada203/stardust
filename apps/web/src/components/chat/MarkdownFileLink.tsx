@@ -44,6 +44,9 @@ interface MarkdownFileLinkProps {
   theme: "light" | "dark";
   threadRef?: ScopedThreadRef | undefined;
   onOpen?: (() => Promise<AtomCommandResult<unknown, unknown>>) | undefined;
+  /** Targets for the "Open with" submenu; ids are passed back to onOpenWith. */
+  openWithTargets?: ReadonlyArray<MarkdownFileOpenWithTarget> | undefined;
+  onOpenWith?: ((targetId: string) => Promise<AtomCommandResult<unknown, unknown>>) | undefined;
   onOpenInPanel: (panelPath: string, line: number | undefined) => void;
   resolveDragPath: () => Promise<string>;
   resolveCopyPaths: () => Promise<ReturnType<typeof markdownFileCopyPaths>>;
@@ -53,6 +56,13 @@ interface MarkdownFileLinkProps {
   onReveal?: (() => Promise<AtomCommandResult<unknown, unknown>>) | undefined;
   revealLabel?: string | undefined;
 }
+
+export interface MarkdownFileOpenWithTarget {
+  readonly id: string;
+  readonly label: string;
+}
+
+const OPEN_WITH_MENU_ID_PREFIX = "open-with:";
 
 const MARKDOWN_FILE_LINK_CLASS_NAME = "chat-markdown-file-link";
 
@@ -70,6 +80,8 @@ export const MarkdownFileLink = memo(function MarkdownFileLink({
   theme,
   threadRef,
   onOpen,
+  openWithTargets,
+  onOpenWith,
   onOpenInPanel,
   openInEditorMenuLabel,
   onOpenInBrowser,
@@ -81,13 +93,13 @@ export const MarkdownFileLink = memo(function MarkdownFileLink({
 }: MarkdownFileLinkProps) {
   const gt = useGT();
   const nativeDrag = useNativeFileDrag(environmentId, resolveDragPath);
-  const handleOpenInEditor = () => {
-    if (!onOpen) {
+  const handleOpenInEditor = (open = onOpen) => {
+    if (!open) {
       return;
     }
     void (async () => {
       try {
-        const result = await onOpen();
+        const result = await open();
         if (result._tag === "Success" || isAtomCommandInterrupted(result)) {
           return;
         }
@@ -261,6 +273,18 @@ export const MarkdownFileLink = memo(function MarkdownFileLink({
         [
           ...(onOpenMedia ? ([{ id: "preview-media", label: gt("Preview media") }] as const) : []),
           ...(onOpen ? ([{ id: "open", label: openInEditorMenuLabel }] as const) : []),
+          ...(onOpenWith && openWithTargets && openWithTargets.length > 0
+            ? [
+                {
+                  id: "open-with",
+                  label: gt("Open with"),
+                  children: openWithTargets.map((target) => ({
+                    id: `${OPEN_WITH_MENU_ID_PREFIX}${target.id}`,
+                    label: target.label,
+                  })),
+                },
+              ]
+            : []),
           ...(onOpenInBrowser
             ? ([{ id: "open-in-browser", label: gt("Open in integrated browser") }] as const)
             : []),
@@ -277,6 +301,11 @@ export const MarkdownFileLink = memo(function MarkdownFileLink({
       }
       if (clicked === "open") {
         handleOpenInEditor();
+        return;
+      }
+      if (clicked?.startsWith(OPEN_WITH_MENU_ID_PREFIX) && onOpenWith) {
+        const targetId = clicked.slice(OPEN_WITH_MENU_ID_PREFIX.length);
+        handleOpenInEditor(() => onOpenWith(targetId));
         return;
       }
       if (clicked === "open-in-browser") {
