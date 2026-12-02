@@ -464,6 +464,64 @@ describe("checkCursorProviderStatus", () => {
     }),
   );
 
+  it.effect("keeps last known models and soft-fails as warning on transient network errors", () =>
+    Effect.gen(function* () {
+      const provider = yield* checkCursorProviderStatus(
+        baseCursorSettings,
+        { CURSOR_API_KEY: "test-cursor-key" },
+        "browser",
+      ).pipe(
+        Effect.provideService(
+          CursorSdkCatalog.CursorSdkCatalog,
+          CursorSdkCatalog.CursorSdkCatalog.of({
+            read: () =>
+              Effect.fail(
+                new CursorSdkCatalog.CursorSdkCatalogError({
+                  authenticationFailure: false,
+                  endpoint: "/v1/models",
+                  networkCode: "UND_ERR_SOCKET",
+                  cause: new TypeError("fetch failed"),
+                }),
+              ),
+            readLastKnownModels: () => [sdkParameterizedModel],
+          }),
+        ),
+      );
+
+      expect(provider).toMatchObject({
+        status: "warning",
+        auth: { status: "authenticated", type: "browser", label: "Cursor account" },
+        models: [{ slug: "claude-opus-4-8", isCustom: false }],
+      });
+      expect(provider.message).toContain("temporarily unreachable");
+    }),
+  );
+
+  it.effect("keeps last known models when a catalog probe times out", () =>
+    Effect.gen(function* () {
+      const fiber = yield* checkCursorProviderStatus(baseCursorSettings, {
+        CURSOR_API_KEY: "test-cursor-key",
+      }).pipe(
+        Effect.provideService(
+          CursorSdkCatalog.CursorSdkCatalog,
+          CursorSdkCatalog.CursorSdkCatalog.of({
+            read: () => Effect.never,
+            readLastKnownModels: () => [sdkParameterizedModel],
+          }),
+        ),
+        Effect.forkChild({ startImmediately: true }),
+      );
+      yield* TestClock.adjust("2 minutes");
+      const provider = yield* Fiber.join(fiber);
+
+      expect(provider).toMatchObject({
+        status: "warning",
+        auth: { status: "authenticated", type: "api-key" },
+        models: [{ slug: "claude-opus-4-8", isCustom: false }],
+      });
+    }),
+  );
+
   it.effect("requires a Cursor API key without probing any external Cursor binary", () =>
     Effect.gen(function* () {
       const provider = yield* checkCursorProviderStatus(baseCursorSettings).pipe(

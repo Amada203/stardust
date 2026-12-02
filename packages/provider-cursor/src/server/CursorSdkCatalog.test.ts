@@ -9,6 +9,7 @@ import * as Layer from "effect/Layer";
 import * as HttpClient from "effect/http/HttpClient";
 import * as HttpClientError from "effect/http/HttpClientError";
 import * as HttpClientResponse from "effect/http/HttpClientResponse";
+import * as TestClock from "effect/testing/TestClock";
 import { vi } from "vite-plus/test";
 
 const sdkLoad = vi.hoisted(() =>
@@ -161,8 +162,11 @@ describe("CursorSdkCatalog", () => {
           ),
         ),
       );
-      expect((yield* catalog.read("test-key")).models).toEqual([model]);
+      const fiber = yield* catalog.read("test-key").pipe(Effect.forkChild({ startImmediately: true }));
+      yield* TestClock.adjust("2 seconds");
+      expect((yield* Fiber.join(fiber)).models).toEqual([model]);
       expect(modelAttempts).toBe(2);
+      expect(catalog.readLastKnownModels?.("test-key")).toEqual([model]);
     }),
   );
 

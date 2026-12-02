@@ -309,6 +309,18 @@ export const checkCursorProviderStatus = Effect.fn("checkCursorProviderStatus")(
     Effect.result,
   );
 
+  const resolveDegradedModels = (): ReadonlyArray<ServerProviderModel> => {
+    const cached = sdkCatalog.readLastKnownModels?.(sdkApiKey) ?? [];
+    if (cached.length === 0) {
+      return fallbackModels;
+    }
+    return providerModelsFromSettings(
+      buildCursorDiscoveredModelsFromSdk(cached),
+      cursorSettings.customModels,
+      EMPTY_CAPABILITIES,
+    );
+  };
+
   if (Result.isFailure(catalogResult)) {
     const failure = catalogResult.failure;
     yield* Effect.logWarning("Cursor SDK catalog probe failed", {
@@ -316,6 +328,24 @@ export const checkCursorProviderStatus = Effect.fn("checkCursorProviderStatus")(
       status: failure.status,
       networkCode: failure.networkCode,
     });
+    if (!failure.authenticationFailure && !failure.planRequired && failure.status === undefined) {
+      // Transient transport/socket errors do not mean the signed-in session is dead.
+      return buildServerProvider({
+        presentation: CURSOR_PRESENTATION,
+        enabled: cursorSettings.enabled,
+        checkedAt,
+        models: resolveDegradedModels(),
+        slashCommands: [COMPACT_SLASH_COMMAND],
+        probe: {
+          installed: true,
+          version: null,
+          status: "warning",
+          auth: cursorSdkAuth(undefined, authenticationType),
+          message:
+            "Cursor model catalog is temporarily unreachable. You can keep chatting; refresh to reload the model list.",
+        },
+      });
+    }
     let message = "Cursor SDK catalog request failed. Check server logs for details.";
     if (failure.authenticationFailure) {
       message =
@@ -353,7 +383,7 @@ export const checkCursorProviderStatus = Effect.fn("checkCursorProviderStatus")(
       presentation: CURSOR_PRESENTATION,
       enabled: cursorSettings.enabled,
       checkedAt,
-      models: fallbackModels,
+      models: resolveDegradedModels(),
       slashCommands: [COMPACT_SLASH_COMMAND],
       probe: {
         installed: true,

@@ -10,6 +10,7 @@ import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
 import * as Layer from "effect/Layer";
+import * as Schedule from "effect/Schedule";
 import * as Schema from "effect/Schema";
 
 export interface CursorSdkCatalogSnapshot {
@@ -49,6 +50,8 @@ export class CursorSdkCatalog extends Context.Service<
     readonly read: (
       apiKey: string,
     ) => Effect.Effect<CursorSdkCatalogSnapshot, CursorSdkCatalogError>;
+    /** Last non-empty models fetched for this key, used as fallback during slow or transient outages. */
+    readonly readLastKnownModels?: (apiKey: string) => ReadonlyArray<SDKModel>;
   }
 >()("@t3tools/provider-cursor/server/CursorSdkCatalog") {}
 
@@ -137,6 +140,7 @@ const makeLiveProbes = Effect.gen(function* () {
       }),
       Effect.retry({
         times: 2,
+        schedule: Schedule.exponential(Duration.millis(500)),
         while: (error) => error.status === undefined,
       }),
     );
@@ -189,11 +193,26 @@ const makeLiveProbes = Effect.gen(function* () {
 export const makeCursorSdkCatalog = Effect.fn("CursorSdkCatalog.make")(function* (
   probes: CursorSdkCatalogProbes,
 ) {
-  const modelCache = yield* Cache.makeWith(probes.readModels, {
-    capacity: 32,
-    timeToLive: (exit) =>
-      Exit.isSuccess(exit) && exit.value.length > 0 ? Duration.minutes(30) : Duration.zero,
-  });
+  const lastKnownModels = new Map<string, ReadonlyArray<SDKModel>>();
+  const rememberModels = (apiKey: string, models: ReadonlyArray<SDKModel>) => {
+    if (models.length === 0) return;
+    if (lastKnownModels.has(apiKey)) {
+      lastKnownModels.delete(apiKey);
+    } else if (lastKnownModels.size >= 32) {
+      const oldestKey = lastKnownModels.keys().next().value;
+      if (oldestKey !== undefined) lastKnownModels.delete(oldestKey);
+    }
+    lastKnownModels.set(apiKey, models);
+  };
+  const modelCache = yield* Cache.makeWith(
+    (apiKey: string) =>
+      probes.readModels(apiKey).pipe(Effect.tap((models) => Effect.sync(() => rememberModels(apiKey, models)))),
+    {
+      capacity: 32,
+      timeToLive: (exit) =>
+        Exit.isSuccess(exit) && exit.value.length > 0 ? Duration.minutes(30) : Duration.zero,
+    },
+  );
   return CursorSdkCatalog.of({
     read: Effect.fn("CursorSdkCatalog.read")(function (apiKey) {
       return Effect.all(
@@ -210,6 +229,7 @@ export const makeCursorSdkCatalog = Effect.fn("CursorSdkCatalog.make")(function*
         { concurrency: "unbounded" },
       );
     }),
+    readLastKnownModels: (apiKey) => lastKnownModels.get(apiKey) ?? [],
   });
 });
 

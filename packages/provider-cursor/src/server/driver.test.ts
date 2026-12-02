@@ -20,6 +20,7 @@ import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as Stream from "effect/Stream";
+import * as TestClock from "effect/testing/TestClock";
 import { vi } from "vite-plus/test";
 import * as HttpClient from "effect/http/HttpClient";
 import * as HttpClientError from "effect/http/HttpClientError";
@@ -155,15 +156,17 @@ it.layer(layerTest)("CursorDriver", (it) => {
         );
         expect((yield* instance.snapshot.refresh).auth.status).toBe("unauthenticated");
         yield* instance.auth!.start("client");
-        const awaitLogin = instance.auth!.subscribe("client").pipe(
+        const awaitLoginFiber = yield* instance.auth!.subscribe("client").pipe(
           Stream.filter((state) => state.phase === "succeeded" || state.phase === "failed"),
           Stream.runHead,
           Effect.map(Option.getOrThrow),
+          Effect.forkChild({ startImmediately: true }),
         );
-        expect((yield* awaitLogin).phase).toBe("succeeded");
+        yield* TestClock.adjust("5 seconds");
+        expect((yield* Fiber.join(awaitLoginFiber)).phase).toBe("succeeded");
         expect(yield* instance.snapshot.getSnapshot).toMatchObject({
-          status: "error",
-          auth: { status: "unknown" },
+          status: "warning",
+          auth: { status: "authenticated", type: "browser" },
         });
         modelsStatus = "ready";
         yield* instance.snapshot.refresh;
