@@ -14,6 +14,7 @@ import {
   createModelSelection,
   normalizeCustomModelSlug,
   readCustomModelEntries,
+  resolveInstanceDefaultModel,
   resolveSelectableModel,
 } from "@t3tools/shared/model";
 import { getComposerProviderState } from "./components/chat/composerProviderState";
@@ -293,7 +294,16 @@ export function resolveAppModelSelectionForInstance(
       return unavailableSelection;
     }
   }
-  return options.find((option) => option.isDefault)?.slug ?? options[0]?.slug ?? null;
+  // Options are already filtered by hidden models and sorted by the user's order.
+  // Unavailable placeholders keep a stale selection visible; they are never a default.
+  return (
+    resolveInstanceDefaultModel(
+      options.filter((option) => !option.isUnavailable),
+      {
+        modelOrder: readInstanceModelPreferences(settings, entry.instanceId).modelOrder,
+      },
+    )?.slug ?? null
+  );
 }
 
 // New drafts carry the stored selection; capabilities resolve its raw options later.

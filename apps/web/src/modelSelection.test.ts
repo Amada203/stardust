@@ -371,6 +371,48 @@ describe("instance-scoped model selection", () => {
     ).toBe("claude-sonnet-4-6");
   });
 
+  it("defaults an instance to the first visible model in the user's order, not the server default", () => {
+    const base = provider({
+      provider: ProviderDriverKind.make("codex"),
+      instanceId: "codex",
+      models: ["gpt-6-astra", "gpt-6.2-sol", "gpt-6.1-sol"],
+    });
+    const providers = [
+      {
+        ...base,
+        models: base.models.map((model) =>
+          model.slug === "gpt-6-astra" ? { ...model, isDefault: true } : model,
+        ),
+      },
+    ];
+    const codex = ProviderInstanceId.make("codex");
+    const withOrder = (hiddenModels: string[], modelOrder: string[]): UnifiedSettings => ({
+      ...settingsWithProviderInstances(),
+      providerModelPreferences: { [codex]: { hiddenModels, modelOrder } },
+    });
+
+    expect(
+      resolveAppModelSelectionForInstance(
+        codex,
+        withOrder([], ["gpt-6.2-sol", "gpt-6.1-sol"]),
+        providers,
+        null,
+      ),
+    ).toBe("gpt-6.2-sol");
+    expect(
+      resolveAppModelSelectionForInstance(
+        codex,
+        withOrder(["gpt-6.2-sol"], ["gpt-6.2-sol", "gpt-6.1-sol"]),
+        providers,
+        null,
+      ),
+    ).toBe("gpt-6.1-sol");
+    // Without a user order, the server-flagged default still wins.
+    expect(resolveAppModelSelectionForInstance(codex, withOrder([], []), providers, null)).toBe(
+      "gpt-6-astra",
+    );
+  });
+
   it("falls back instead of resolving a custom slug against the wrong instance", () => {
     const providers = [
       provider({

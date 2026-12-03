@@ -16718,6 +16718,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
         source.modelSelection,
         sourceAdapter.driver === adapter.value.driver,
         metadata?.models,
+        settings.providerModelPreferences[instanceId],
       );
       if (modelSelection === null) continue;
       const result = yield* dispatchWithReceiptEffect({

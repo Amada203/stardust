@@ -486,6 +486,37 @@ export function toCustomModelSetting(entry: CustomModelDefinition): CustomModelS
   };
 }
 
+export interface InstanceDefaultModelCandidate {
+  readonly slug: string;
+  readonly isDefault?: boolean | undefined;
+  readonly isCustom?: boolean | undefined;
+}
+
+export interface InstanceModelPreferenceInput {
+  readonly hiddenModels?: ReadonlyArray<string> | undefined;
+  readonly modelOrder?: ReadonlyArray<string> | undefined;
+}
+
+/**
+ * Picks a provider instance's default model. The user's model list wins over the server flag:
+ * 1. the first visible model in `modelOrder`;
+ * 2. otherwise the server-flagged `isDefault` model;
+ * 3. otherwise the first visible model.
+ * Hidden built-in models are never picked; custom models are kept, matching the picker.
+ */
+export function resolveInstanceDefaultModel<T extends InstanceDefaultModelCandidate>(
+  models: ReadonlyArray<T>,
+  preferences?: InstanceModelPreferenceInput,
+): T | undefined {
+  const hidden = new Set(preferences?.hiddenModels ?? []);
+  const visible = models.filter((model) => model.isCustom === true || !hidden.has(model.slug));
+  for (const slug of preferences?.modelOrder ?? []) {
+    const match = visible.find((model) => model.slug === slug);
+    if (match !== undefined) return match;
+  }
+  return visible.find((model) => model.isDefault === true) ?? visible[0];
+}
+
 export function resolveSelectableModel(
   provider: ProviderDriverKind,
   value: string | null | undefined,

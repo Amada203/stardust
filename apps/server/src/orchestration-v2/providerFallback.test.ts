@@ -62,4 +62,33 @@ describe("provider fallback chain", () => {
     expect(providerFallbackModelSelection(id("b"), source, false, undefined)).toBeNull();
     expect(providerFallbackModelSelection(id("b"), source, true, [])).toBeNull();
   });
+
+  it("picks the target's first visible model from the user's order before the server default", () => {
+    const source = {
+      instanceId: id("claude"),
+      model: "claude-opus-5-5",
+      options: [],
+    };
+    const models = [
+      { slug: "gpt-6-astra", name: "GPT-6 Astra", isCustom: false, isDefault: true },
+      { slug: "gpt-6.2-sol", name: "GPT-6.2 Sol", isCustom: false },
+      { slug: "gpt-6.1-sol", name: "GPT-6.1 Sol", isCustom: false },
+    ] as const;
+    expect(
+      providerFallbackModelSelection(id("codex"), source, false, models, {
+        hiddenModels: [],
+        modelOrder: ["gpt-6.2-sol", "gpt-6.1-sol"],
+      }),
+    ).toEqual({ instanceId: "codex", model: "gpt-6.2-sol" });
+    expect(
+      providerFallbackModelSelection(id("codex"), source, false, models, {
+        hiddenModels: ["gpt-6.2-sol"],
+        modelOrder: ["gpt-6.2-sol", "gpt-6.1-sol"],
+      }),
+    ).toEqual({ instanceId: "codex", model: "gpt-6.1-sol" });
+    expect(providerFallbackModelSelection(id("codex"), source, false, models)).toEqual({
+      instanceId: "codex",
+      model: "gpt-6-astra",
+    });
+  });
 });

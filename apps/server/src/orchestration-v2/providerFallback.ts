@@ -5,6 +5,10 @@ import type {
   ServerProviderModel,
   ServerSettings,
 } from "@t3tools/contracts";
+import {
+  type InstanceModelPreferenceInput,
+  resolveInstanceDefaultModel,
+} from "@t3tools/shared/model";
 
 export function providerFallbackCandidates(
   settings: Pick<ServerSettings, "providerFallbackEnabled" | "providerFallbackChains">,
@@ -41,9 +45,12 @@ export function providerFallbackModelSelection(
   source: ModelSelection,
   sameDriver: boolean,
   models: ReadonlyArray<ServerProviderModel> | undefined,
+  preferences?: InstanceModelPreferenceInput,
 ): ModelSelection | null {
   const sameModel = sameDriver && models?.find((model) => model.slug === source.model);
   if (sameModel || (sameDriver && models === undefined)) return { ...source, instanceId };
-  const model = models?.find((model) => model.isDefault) ?? models?.[0];
+  if (models === undefined) return null;
+  // Same order as the picker: the user's first visible model, then the server default.
+  const model = resolveInstanceDefaultModel(models, preferences);
   return model === undefined ? null : { instanceId, model: model.slug };
 }
